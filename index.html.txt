@@ -1,0 +1,1393 @@
+!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>きょうしつの 声のものさし</title>
+  <!-- スクリーンショット保存用ライブラリ（読み込めない環境でもフォールバックで保存可能） -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
+  <style>
+    :root {
+      --bg-outer: #dbeafe;
+      --bg-app: #f8fbff;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --accent: #f59e0b;
+      --text-main: #1e293b;
+      --text-sub: #475569;
+      --card-bg: #ffffff;
+      --border: #cbd5e1;
+
+      /* レベルごとのカラー */
+      --lv-quiet: #38bdf8;   /* 30-40 */
+      --lv-small: #34d399;   /* 50 */
+      --lv-normal: #22c55e;  /* 60 */
+      --lv-loud: #facc15;    /* 70 */
+      --lv-very: #fb923c;    /* 80 */
+      --lv-over: #ef4444;    /* 90+ */
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-outer);
+      font-family: "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "BIZ UDPGothic", "Meiryo", sans-serif;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 16:9 固定比率・1画面完結コンテナ */
+    #app {
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      font-size: calc(min(100vw, calc(100vh * 16 / 9)) / 64);
+      background: linear-gradient(160deg, #f0f9ff 0%, #fefce8 100%);
+      border-radius: 0.9em;
+      box-shadow: 0 0.6em 2em rgba(15, 23, 42, 0.16);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      padding: 0.7em 1em;
+      gap: 0.55em;
+    }
+
+    ruby rt {
+      font-size: 0.55em;
+      font-weight: 600;
+      color: #475569;
+    }
+
+    /* ===== ヘッダー ===== */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #ffffff;
+      border: 0.12em solid #bfdbfe;
+      border-radius: 0.7em;
+      padding: 0.35em 0.8em;
+      flex-shrink: 0;
+      gap: 0.6em;
+    }
+
+    .app-title {
+      display: flex;
+      align-items: center;
+      gap: 0.35em;
+      font-size: 1.25em;
+      font-weight: 800;
+      color: #1e40af;
+      white-space: nowrap;
+    }
+
+    .mode-group {
+      display: flex;
+      align-items: center;
+      gap: 0.35em;
+      background: #eff6ff;
+      padding: 0.2em;
+      border-radius: 999px;
+      border: 0.1em solid #bfdbfe;
+    }
+
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: #334155;
+      font-family: inherit;
+      font-size: 0.82em;
+      font-weight: 700;
+      padding: 0.35em 0.8em;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .mode-btn:hover {
+      background: #dbeafe;
+    }
+
+    .mode-btn.active {
+      background: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 0.15em 0.4em rgba(37, 99, 235, 0.35);
+    }
+
+    .shot-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3em;
+      border: none;
+      background: #10b981;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.82em;
+      font-weight: 800;
+      padding: 0.45em 0.85em;
+      border-radius: 0.6em;
+      cursor: pointer;
+      box-shadow: 0 0.18em 0 #047857;
+      transition: transform 0.1s ease, background 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .shot-btn:hover {
+      background: #059669;
+    }
+
+    .shot-btn:active {
+      transform: translateY(0.12em);
+      box-shadow: 0 0.06em 0 #047857;
+    }
+
+    /* ===== メイン領域（左右2カラム） ===== */
+    main {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1.08fr 1fr;
+      gap: 0.75em;
+    }
+
+    .panel {
+      background: var(--card-bg);
+      border: 0.12em solid #cbd5e1;
+      border-radius: 0.8em;
+      padding: 0.65em 0.85em;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* 目標達成時のキラキラ演出 */
+    .panel.goal-hit {
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 0.15em rgba(250, 204, 21, 0.45), inset 0 0 1.5em rgba(254, 240, 138, 0.55);
+    }
+
+    /* 左パネル：メーター＆キャラクター */
+    .meter-panel {
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .goal-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #f1f5f9;
+      border-radius: 0.55em;
+      padding: 0.35em 0.7em;
+      font-size: 0.85em;
+      font-weight: 700;
+      z-index: 2;
+    }
+
+    .goal-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3em;
+      color: #1e40af;
+    }
+
+    .goal-status {
+      padding: 0.15em 0.6em;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #475569;
+      font-size: 0.9em;
+      transition: all 0.2s ease;
+    }
+
+    .goal-status.ok {
+      background: #fef08a;
+      color: #a16207;
+      box-shadow: 0 0 0.5em rgba(245, 158, 11, 0.5);
+    }
+
+    /* 半円ゲージと数値・キャラクター */
+    .gauge-area {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 2;
+    }
+
+    .gauge-svg {
+      width: 86%;
+      max-height: 11.5em;
+      overflow: visible;
+    }
+
+    .gauge-center {
+      position: absolute;
+      bottom: 2.3em;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .chara-wrap {
+      width: 4.5em;
+      height: 4.5em;
+      transition: transform 0.15s ease;
+    }
+
+    .db-readout {
+      display: flex;
+      align-items: baseline;
+      gap: 0.18em;
+      line-height: 1;
+      margin-top: 0.1em;
+    }
+
+    .db-number {
+      font-size: 3.1em;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: #0f172a;
+      letter-spacing: -0.02em;
+    }
+
+    .db-unit {
+      font-size: 1.15em;
+      font-weight: 800;
+      color: #475569;
+    }
+
+    .message-bubble {
+      width: 100%;
+      text-align: center;
+      background: #eff6ff;
+      border: 0.1em solid #bfdbfe;
+      border-radius: 0.6em;
+      padding: 0.38em 0.6em;
+      font-size: 0.98em;
+      font-weight: 800;
+      color: #1e3a8a;
+      min-height: 2.1em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+      z-index: 2;
+    }
+
+    /* 下部スコア（MAX / AVG / キープ） */
+    .stats-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5em;
+      margin-top: 0.45em;
+      z-index: 2;
+    }
+
+    .stat-card {
+      background: #f8fafc;
+      border: 0.1em solid #e2e8f0;
+      border-radius: 0.55em;
+      padding: 0.35em 0.4em;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 0.72em;
+      font-weight: 700;
+      color: #64748b;
+    }
+
+    .stat-value {
+      font-size: 1.25em;
+      font-weight: 900;
+      color: #0f172a;
+      font-variant-numeric: tabular-nums;
+      margin-top: 0.05em;
+    }
+
+    .stat-card.max-card .stat-value { color: #dc2626; }
+    .stat-card.avg-card .stat-value { color: #2563eb; }
+    .stat-card.keep-card .stat-value { color: #d97706; }
+
+    /* キラキラパーティクル */
+    .sparkle-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 1;
+    }
+
+    .sparkle {
+      position: absolute;
+      font-size: 1.2em;
+      opacity: 0;
+      animation: floatSparkle 1.4s ease-out forwards;
+    }
+
+    @keyframes floatSparkle {
+      0% { transform: translateY(0) scale(0.5) rotate(0deg); opacity: 0; }
+      25% { opacity: 1; }
+      100% { transform: translateY(-3.5em) scale(1.25) rotate(25deg); opacity: 0; }
+    }
+
+    /* ===== 右パネル：学校生活の「音のめやす」 ===== */
+    .guide-panel {
+      gap: 0.4em;
+    }
+
+    .guide-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.98em;
+      font-weight: 800;
+      color: #1e293b;
+      padding-bottom: 0.15em;
+      border-bottom: 0.1em dashed #cbd5e1;
+      flex-shrink: 0;
+    }
+
+    .guide-sub {
+      font-size: 0.72em;
+      font-weight: 700;
+      color: #64748b;
+    }
+
+    .guide-list {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.32em;
+    }
+
+    .guide-item {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 5.5em 1fr auto;
+      align-items: center;
+      gap: 0.5em;
+      padding: 0.3em 0.55em;
+      border-radius: 0.55em;
+      border: 0.12em solid #e2e8f0;
+      background: #f8fafc;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .guide-db {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: 0.45em;
+      padding: 0.2em 0.3em;
+      color: #ffffff;
+      font-weight: 900;
+      line-height: 1.15;
+      text-align: center;
+    }
+
+    .guide-db .num {
+      font-size: 0.88em;
+    }
+
+    .guide-db .tag {
+      font-size: 0.65em;
+      opacity: 0.95;
+    }
+
+    .guide-desc {
+      font-size: 0.78em;
+      font-weight: 700;
+      color: #334155;
+      line-height: 1.28;
+    }
+
+    .guide-mark {
+      font-size: 0.72em;
+      font-weight: 800;
+      padding: 0.2em 0.5em;
+      border-radius: 999px;
+      white-space: nowrap;
+      display: none;
+    }
+
+    .guide-item.is-target .guide-mark {
+      display: inline-block;
+      background: #fef3c7;
+      color: #b45309;
+      border: 0.1em solid #fcd34d;
+    }
+
+    /* 現在のレベルを強調表示 */
+    .guide-item.current {
+      transform: scale(1.025);
+      background: #ffffff;
+      border-color: var(--item-color, #2563eb);
+      box-shadow: 0 0.2em 0.7em rgba(15, 23, 42, 0.14), inset 0.3em 0 0 var(--item-color, #2563eb);
+    }
+
+    .guide-item.current .guide-desc {
+      color: #0f172a;
+    }
+
+    /* ===== フッター操作バー ===== */
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #ffffff;
+      border: 0.12em solid #bfdbfe;
+      border-radius: 0.7em;
+      padding: 0.42em 0.85em;
+      flex-shrink: 0;
+      gap: 0.8em;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 0.55em;
+    }
+
+    .btn-main {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35em;
+      border: none;
+      border-radius: 0.65em;
+      font-family: inherit;
+      font-size: 0.98em;
+      font-weight: 900;
+      padding: 0.48em 1.25em;
+      cursor: pointer;
+      color: #ffffff;
+      background: #2563eb;
+      box-shadow: 0 0.2em 0 #1e40af;
+      transition: transform 0.1s ease, background 0.15s ease;
+      min-width: 10.5em;
+    }
+
+    .btn-main:hover { background: #1d4ed8; }
+    .btn-main:active { transform: translateY(0.14em); box-shadow: 0 0.06em 0 #1e40af; }
+
+    .btn-main.running {
+      background: #f59e0b;
+      box-shadow: 0 0.2em 0 #b45309;
+    }
+    .btn-main.running:hover { background: #d97706; }
+
+    .btn-sub {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3em;
+      border: 0.12em solid #cbd5e1;
+      border-radius: 0.65em;
+      font-family: inherit;
+      font-size: 0.88em;
+      font-weight: 800;
+      padding: 0.48em 0.95em;
+      cursor: pointer;
+      color: #334155;
+      background: #f8fafc;
+      box-shadow: 0 0.16em 0 #cbd5e1;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .btn-sub:hover { background: #e2e8f0; }
+    .btn-sub:active { transform: translateY(0.12em); box-shadow: 0 0.04em 0 #cbd5e1; }
+
+    /* マイク感度スライダー */
+    .calib-box {
+      display: flex;
+      align-items: center;
+      gap: 0.55em;
+      background: #f8fafc;
+      border: 0.1em solid #e2e8f0;
+      border-radius: 0.6em;
+      padding: 0.32em 0.75em;
+    }
+
+    .calib-label {
+      font-size: 0.78em;
+      font-weight: 800;
+      color: #334155;
+      white-space: nowrap;
+    }
+
+    .calib-slider {
+      width: 8.5em;
+      accent-color: #2563eb;
+      cursor: pointer;
+      height: 0.5em;
+    }
+
+    .calib-val {
+      font-size: 0.8em;
+      font-weight: 900;
+      color: #1e40af;
+      min-width: 3.6em;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* トースト通知 & マイクエラー案内 */
+    .toast {
+      position: absolute;
+      top: 4.1em;
+      right: 1.2em;
+      background: rgba(15, 23, 42, 0.92);
+      color: #ffffff;
+      padding: 0.55em 1em;
+      border-radius: 0.6em;
+      font-size: 0.85em;
+      font-weight: 700;
+      opacity: 0;
+      transform: translateY(-0.5em);
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 30;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .mic-modal {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+      padding: 1em;
+    }
+
+    .mic-modal.show {
+      display: flex;
+    }
+
+    .mic-card {
+      background: #ffffff;
+      border-radius: 0.9em;
+      padding: 1.2em 1.5em;
+      max-width: 28em;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 0.8em 2em rgba(0, 0, 0, 0.25);
+    }
+
+    .mic-card h2 {
+      margin: 0 0 0.45em;
+      font-size: 1.2em;
+      color: #dc2626;
+    }
+
+    .mic-card p {
+      margin: 0 0 0.9em;
+      font-size: 0.88em;
+      line-height: 1.55;
+      color: #334155;
+    }
+
+    .mic-card-actions {
+      display: flex;
+      justify-content: center;
+      gap: 0.6em;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- ヘッダー -->
+    <header>
+      <div class="app-title">
+        <span>🎤</span>
+        <span>きょうしつの <ruby>声<rt>こえ</rt></ruby>のものさし</span>
+      </div>
+
+      <div class="mode-group" role="tablist" aria-label="もくひょうモード">
+        <button class="mode-btn active" data-mode="speech" type="button">🗣️ スピーチ</button>
+        <button class="mode-btn" data-mode="song" type="button">🎵 うた</button>
+        <button class="mode-btn" data-mode="free" type="button">🌈 じゆう</button>
+      </div>
+
+      <button class="shot-btn" id="shotBtn" type="button" data-html2canvas-ignore="true">
+        <span>📸</span>
+        <span>がめんをほぞん</span>
+      </button>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main>
+      <!-- 左パネル：リアルタイムメーター -->
+      <section class="panel meter-panel" id="meterPanel">
+        <div class="sparkle-layer" id="sparkleLayer"></div>
+
+        <div class="goal-bar">
+          <div class="goal-badge" id="goalLabel">⭐ もくひょう：60〜70 dB（スピーチ）</div>
+          <div class="goal-status" id="goalStatus">スタートをおしてね</div>
+        </div>
+
+        <div class="gauge-area">
+          <svg class="gauge-svg" viewBox="0 0 320 185" aria-hidden="true">
+            <defs>
+              <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#38bdf8" />
+                <stop offset="25%" stop-color="#34d399" />
+                <stop offset="50%" stop-color="#22c55e" />
+                <stop offset="72%" stop-color="#facc15" />
+                <stop offset="86%" stop-color="#fb923c" />
+                <stop offset="100%" stop-color="#ef4444" />
+              </linearGradient>
+            </defs>
+
+            <!-- 背景アーク -->
+            <path d="M 30 165 A 130 130 0 0 1 290 165"
+                  fill="none" stroke="#e2e8f0" stroke-width="24" stroke-linecap="round" />
+
+            <!-- 目標ゾーン表示アーク -->
+            <path id="targetArc" d=""
+                  fill="none" stroke="rgba(250, 204, 21, 0.45)" stroke-width="32" stroke-linecap="butt" />
+
+            <!-- アクティブ音量アーク -->
+            <path id="activeArc" d="M 30 165 A 130 130 0 0 1 290 165"
+                  fill="none" stroke="url(#gaugeGrad)" stroke-width="24" stroke-linecap="round"
+                  stroke-dasharray="408.4" stroke-dashoffset="408.4" />
+
+            <!-- 目盛りラベル -->
+            <text x="18" y="182" font-size="13" font-weight="800" fill="#64748b">30</text>
+            <text x="72" y="54" font-size="13" font-weight="800" fill="#64748b">50</text>
+            <text x="151" y="22" font-size="13" font-weight="800" fill="#64748b">65</text>
+            <text x="234" y="54" font-size="13" font-weight="800" fill="#64748b">80</text>
+            <text x="280" y="182" font-size="13" font-weight="800" fill="#64748b">100</text>
+          </svg>
+
+          <div class="gauge-center">
+            <!-- 表情が変わるキャラクター（SVG） -->
+            <div class="chara-wrap" id="charaWrap">
+              <svg id="charaSvg" viewBox="0 0 100 100" width="100%" height="100%">
+                <circle id="charaFace" cx="50" cy="52" r="40" fill="#fde047" stroke="#eab308" stroke-width="4" />
+                <circle cx="28" cy="58" r="6" fill="#fda4af" opacity="0.65" />
+                <circle cx="72" cy="58" r="6" fill="#fda4af" opacity="0.65" />
+                <!-- 目 -->
+                <g id="charaEyes">
+                  <circle cx="36" cy="44" r="5" fill="#1e293b" />
+                  <circle cx="64" cy="44" r="5" fill="#1e293b" />
+                </g>
+                <!-- 口 -->
+                <path id="charaMouth" d="M 38 64 Q 50 74 62 64" fill="none" stroke="#1e293b" stroke-width="4.5" stroke-linecap="round" />
+              </svg>
+            </div>
+            <div class="db-readout">
+              <span class="db-number" id="dbDisplay">--</span>
+              <span class="db-unit">dB</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="message-bubble" id="msgBubble">
+          「スタート」をおして 声を出してみよう！
+        </div>
+
+        <div class="stats-row">
+          <div class="stat-card max-card">
+            <div class="stat-label">さいだい (MAX)</div>
+            <div class="stat-value" id="maxVal">-- dB</div>
+          </div>
+          <div class="stat-card avg-card">
+            <div class="stat-label">へいきん (AVG)</div>
+            <div class="stat-value" id="avgVal">-- dB</div>
+          </div>
+          <div class="stat-card keep-card">
+            <div class="stat-label">もくひょうキープ</div>
+            <div class="stat-value" id="keepVal">0.0 びょう</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右パネル：学校生活の「音のめやす」 -->
+      <section class="panel guide-panel">
+        <div class="guide-header">
+          <span>🏫 がっこうの <ruby>音<rt>おと</rt></ruby>のめやす</span>
+          <span class="guide-sub">いまの大きさが ひかるよ！</span>
+        </div>
+
+        <div class="guide-list" id="guideList">
+          <div class="guide-item" data-level="5" style="--item-color: var(--lv-over);">
+            <div class="guide-db" style="background: var(--lv-over);">
+              <span class="num">90 dB〜</span>
+              <span class="tag">大きすぎ！</span>
+            </div>
+            <div class="guide-desc">
+              <ruby>休<rt>やす</rt></ruby>み時間のろうかの大声・うんどうかいの応援・チャイム
+            </div>
+            <span class="guide-mark">⭐ もくひょう</span>
+          </div>
+
+          <div class="guide-item" data-level="4" style="--item-color: var(--lv-very);">
+            <div class="guide-db" style="background: var(--lv-very);">
+              <span class="num">80 dB</span>
+              <span class="tag">とても大きい</span>
+            </div>
+            <div class="guide-desc">
+              <ruby>体育館<rt>たいいくかん</rt></ruby>でのぜんこう<ruby>合唱<rt>がっしょう</rt></ruby>・リコーダーや<ruby>鍵盤<rt>けんばん</rt></ruby>ハーモニカ合奏
+            </div>
+            <span class="guide-mark">⭐ もくひょう</span>
+          </div>
+
+          <div class="guide-item" data-level="3" style="--item-color: var(--lv-loud);">
+            <div class="guide-db" style="background: #eab308;">
+              <span class="num">70 dB</span>
+              <span class="tag">おおきめ</span>
+            </div>
+            <div class="guide-desc">
+              きょうしつのうしろまでとどくスピーチ・あさの会のげんきな歌
+            </div>
+            <span class="guide-mark">⭐ もくひょう</span>
+          </div>
+
+          <div class="guide-item" data-level="2" style="--item-color: var(--lv-normal);">
+            <div class="guide-db" style="background: var(--lv-normal);">
+              <span class="num">60 dB</span>
+              <span class="tag">ふつう</span>
+            </div>
+            <div class="guide-desc">
+              <ruby>授業中<rt>じゅぎょうちゅう</rt></ruby>の<ruby>発表<rt>はっぴょう</rt></ruby>の声・<ruby>日直<rt>にっちょく</rt></ruby>のごうれい
+            </div>
+            <span class="guide-mark">⭐ もくひょう</span>
+          </div>
+
+          <div class="guide-item" data-level="1" style="--item-color: var(--lv-small);">
+            <div class="guide-db" style="background: #10b981;">
+              <span class="num">50 dB</span>
+              <span class="tag">ちいさめ</span>
+            </div>
+            <div class="guide-desc">
+              となりのせきの友だちと話す声・グループでのそうだん
+            </div>
+            <span class="guide-mark">⭐ もくひょう</span>
+          </div>
+
+          <div class="guide-item" data-level="0" style="--item-color: var(--lv-quiet);">
+            <div class="guide-db" style="background: var(--lv-quiet);">
+              <span class="num">30〜40 dB</span>
+              <span class="tag">しずか</span>
+            </div>
+            <div class="guide-desc">
+              テスト中のきょうしつ・<ruby>図書室<rt>としょしつ</rt></ruby>で本を読む音・ひそひそ話
+            </div>
+            <span class="guide-mark">⭐ もくひょう</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- フッター操作バー -->
+    <footer>
+      <div class="ctrl-group">
+        <button class="btn-main" id="toggleBtn" type="button">
+          <span id="toggleIcon">▶</span>
+          <span id="toggleText">スタート</span>
+        </button>
+        <button class="btn-sub" id="resetBtn" type="button">
+          <span>🔄</span>
+          <span>きろくリセット</span>
+        </button>
+      </div>
+
+      <div class="calib-box" title="たんまつに合わせてマイクのかんどをちょうせいします">
+        <span class="calib-label">🎚️ マイクの<ruby>感度<rt>かんど</rt></ruby></span>
+        <input class="calib-slider" id="calibSlider" type="range" min="-20" max="20" step="1" value="0">
+        <span class="calib-val" id="calibVal">±0 dB</span>
+      </div>
+    </footer>
+
+    <!-- トースト通知 -->
+    <div class="toast" id="toast"></div>
+
+    <!-- マイク許可エラー時の案内モーダル -->
+    <div class="mic-modal" id="micModal">
+      <div class="mic-card">
+        <h2>🎤 マイクがつかえませんでした</h2>
+        <p id="micErrorText">
+          ブラウザのマイクを「きょか」してから、もういちど「スタート」をおしてね。<br>
+          （マイクがないパソコンや、うめこみのせっていでマイクがとめられているときは「デモでためす」をつかえます）
+        </p>
+        <div class="mic-card-actions">
+          <button class="btn-main" id="demoStartBtn" type="button" style="min-width: auto;">✨ デモでためす</button>
+          <button class="btn-sub" id="closeModalBtn" type="button">とじる</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ===== 定数・設定 =====
+      const ARC_LENGTH = 408.4; // 半径130の半円の弧の長さ (π * 130)
+      const MIN_DB = 30;
+      const MAX_DB = 100;
+
+      const MODES = {
+        speech: {
+          name: 'スピーチ',
+          min: 60,
+          max: 70,
+          label: '⭐ もくひょう：60〜70 dB（スピーチ）',
+          targetLevels: [2, 3]
+        },
+        song: {
+          name: 'うた',
+          min: 70,
+          max: 80,
+          label: '⭐ もくひょう：70〜80 dB（げんきな歌）',
+          targetLevels: [3, 4]
+        },
+        free: {
+          name: 'じゆう',
+          min: null,
+          max: null,
+          label: '🌈 じゆうモード（いろいろな音をはかろう）',
+          targetLevels: []
+        }
+      };
+
+      const LEVEL_INFO = [
+        { max: 44.9, label: 'しずか',     color: '#38bdf8', bg: '#e0f2fe', msg: 'とてもしずかだね。テストやどくしょにぴったり！' },
+        { max: 54.9, label: 'ちいさめ',   color: '#10b981', bg: '#d1fae5', msg: 'やさしい声だね。となりの友だちと話す大きさだよ。' },
+        { max: 64.9, label: 'ふつう',     color: '#22c55e', bg: '#dcfce7', msg: '聞きやすい声だね！授業の発表にぴったり！' },
+        { max: 74.9, label: 'おおきめ',   color: '#eab308', bg: '#fef9c3', msg: 'はっきり元気な声！教室のうしろまでとどくよ！' },
+        { max: 84.9, label: 'とても大きい', color: '#f97316', bg: '#ffedd5', msg: 'すごいパワー！体育館でもひびく大きな声だね！' },
+        { max: 999,  label: '大きすぎ！', color: '#ef4444', bg: '#fee2e2', msg: 'おっと大きすぎ！のどをいためないように気をつけよう。' }
+      ];
+
+      // ===== 状態変数 =====
+      let currentMode = 'speech';
+      let isRunning = false;
+      let isDemo = false;
+      let audioCtx = null;
+      let analyser = null;
+      let mediaStream = null;
+      let dataArray = null;
+      let rafId = null;
+
+      let calibration = 0;
+      let smoothedDb = 35;
+      let maxDb = null;
+      let sumDb = 0;
+      let sampleCount = 0;
+      let keepMs = 0;
+      let lastFrameTime = 0;
+      let lastSparkleTime = 0;
+      let demoPhase = 0;
+
+      // ===== DOM要素 =====
+      const appEl = document.getElementById('app');
+      const meterPanel = document.getElementById('meterPanel');
+      const sparkleLayer = document.getElementById('sparkleLayer');
+      const goalLabel = document.getElementById('goalLabel');
+      const goalStatus = document.getElementById('goalStatus');
+      const activeArc = document.getElementById('activeArc');
+      const targetArc = document.getElementById('targetArc');
+      const dbDisplay = document.getElementById('dbDisplay');
+      const msgBubble = document.getElementById('msgBubble');
+      const maxValEl = document.getElementById('maxVal');
+      const avgValEl = document.getElementById('avgVal');
+      const keepValEl = document.getElementById('keepVal');
+      const toggleBtn = document.getElementById('toggleBtn');
+      const toggleIcon = document.getElementById('toggleIcon');
+      const toggleText = document.getElementById('toggleText');
+      const resetBtn = document.getElementById('resetBtn');
+      const calibSlider = document.getElementById('calibSlider');
+      const calibVal = document.getElementById('calibVal');
+      const shotBtn = document.getElementById('shotBtn');
+      const toastEl = document.getElementById('toast');
+      const micModal = document.getElementById('micModal');
+      const demoStartBtn = document.getElementById('demoStartBtn');
+      const closeModalBtn = document.getElementById('closeModalBtn');
+
+      const charaWrap = document.getElementById('charaWrap');
+      const charaFace = document.getElementById('charaFace');
+      const charaEyes = document.getElementById('charaEyes');
+      const charaMouth = document.getElementById('charaMouth');
+
+      const modeBtns = Array.from(document.querySelectorAll('.mode-btn'));
+      const guideItems = Array.from(document.querySelectorAll('.guide-item'));
+
+      // ===== ユーティリティ =====
+      let toastTimer = null;
+      function showToast(text) {
+        toastEl.textContent = text;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+      }
+
+      function dbToRatio(db) {
+        return Math.max(0, Math.min(1, (db - MIN_DB) / (MAX_DB - MIN_DB)));
+      }
+
+      function describeArc(startDb, endDb) {
+        const cx = 160, cy = 165, r = 130;
+        const a1 = Math.PI * (1 - dbToRatio(startDb));
+        const a2 = Math.PI * (1 - dbToRatio(endDb));
+        const x1 = cx + r * Math.cos(a1);
+        const y1 = cy - r * Math.sin(a1);
+        const x2 = cx + r * Math.cos(a2);
+        const y2 = cy - r * Math.sin(a2);
+        return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      }
+
+      function getLevelIndex(db) {
+        for (let i = 0; i < LEVEL_INFO.length; i++) {
+          if (db <= LEVEL_INFO[i].max) return i;
+        }
+        return LEVEL_INFO.length - 1;
+      }
+
+      // ===== モード切替 =====
+      function applyMode(modeKey) {
+        currentMode = modeKey;
+        const m = MODES[modeKey];
+        modeBtns.forEach(btn => btn.classList.toggle('active', btn.dataset.mode === modeKey));
+        goalLabel.textContent = m.label;
+
+        if (m.min !== null && m.max !== null) {
+          targetArc.setAttribute('d', describeArc(m.min, m.max));
+        } else {
+          targetArc.setAttribute('d', '');
+        }
+
+        guideItems.forEach(item => {
+          const lv = Number(item.dataset.level);
+          item.classList.toggle('is-target', m.targetLevels.includes(lv));
+        });
+
+        if (!isRunning) {
+          goalStatus.className = 'goal-status';
+          goalStatus.textContent = 'スタートをおしてね';
+        }
+      }
+
+      // ===== キャラクターの表情更新 =====
+      function updateCharacter(levelIdx, inGoal) {
+        const colors = [
+          { fill: '#bae6fd', stroke: '#0284c7' }, // しずか
+          { fill: '#a7f3d0', stroke: '#059669' }, // ちいさめ
+          { fill: '#bbf7d0', stroke: '#16a34a' }, // ふつう
+          { fill: '#fde047', stroke: '#ca8a04' }, // おおきめ
+          { fill: '#fed7aa', stroke: '#ea580c' }, // とても大きい
+          { fill: '#fecaca', stroke: '#dc2626' }  // 大きすぎ
+        ];
+        const c = colors[levelIdx];
+        charaFace.setAttribute('fill', c.fill);
+        charaFace.setAttribute('stroke', c.stroke);
+
+        if (inGoal) {
+          // キラキラ笑顔
+          charaEyes.innerHTML =
+            '<path d="M 30 45 Q 36 37 42 45" fill="none" stroke="#1e293b" stroke-width="4" stroke-linecap="round"/>' +
+            '<path d="M 58 45 Q 64 37 70 45" fill="none" stroke="#1e293b" stroke-width="4" stroke-linecap="round"/>';
+          charaMouth.setAttribute('d', 'M 36 60 Q 50 78 64 60 Z');
+          charaMouth.setAttribute('fill', '#f43f5e');
+          charaWrap.style.transform = 'scale(1.08)';
+          return;
+        }
+
+        charaWrap.style.transform = 'scale(1)';
+        charaMouth.setAttribute('fill', 'none');
+
+        if (levelIdx === 0) {
+          // しずか（ねむそう・おだやか）
+          charaEyes.innerHTML =
+            '<line x1="30" y1="45" x2="42" y2="45" stroke="#1e293b" stroke-width="4" stroke-linecap="round"/>' +
+            '<line x1="58" y1="45" x2="70" y2="45" stroke="#1e293b" stroke-width="4" stroke-linecap="round"/>';
+          charaMouth.setAttribute('d', 'M 43 65 Q 50 68 57 65');
+        } else if (levelIdx <= 2) {
+          // にっこり
+          charaEyes.innerHTML =
+            '<circle cx="36" cy="44" r="5" fill="#1e293b"/>' +
+            '<circle cx="64" cy="44" r="5" fill="#1e293b"/>';
+          charaMouth.setAttribute('d', 'M 38 63 Q 50 73 62 63');
+        } else if (levelIdx <= 4) {
+          // げんきいっぱい
+          charaEyes.innerHTML =
+            '<circle cx="36" cy="43" r="5.5" fill="#1e293b"/>' +
+            '<circle cx="64" cy="43" r="5.5" fill="#1e293b"/>';
+          charaMouth.setAttribute('d', 'M 37 60 Q 50 77 63 60');
+        } else {
+          // びっくり（大きすぎ！）
+          charaEyes.innerHTML =
+            '<path d="M 30 39 L 42 47 M 42 39 L 30 47" stroke="#1e293b" stroke-width="4" stroke-linecap="round"/>' +
+            '<path d="M 58 39 L 70 47 M 70 39 L 58 47" stroke="#1e293b" stroke-width="4" stroke-linecap="round"/>';
+          charaMouth.setAttribute('d', 'M 40 68 Q 50 56 60 68 Q 50 78 40 68');
+          charaWrap.style.transform = 'scale(1.1) rotate(-3deg)';
+        }
+      }
+
+      // ===== キラキラパーティクル生成 =====
+      function spawnSparkle() {
+        const icons = ['✨', '⭐', '🎵', '🌟'];
+        const el = document.createElement('span');
+        el.className = 'sparkle';
+        el.textContent = icons[Math.floor(Math.random() * icons.length)];
+        el.style.left = (12 + Math.random() * 76) + '%';
+        el.style.top = (25 + Math.random() * 55) + '%';
+        sparkleLayer.appendChild(el);
+        setTimeout(() => el.remove(), 1450);
+      }
+
+      // ===== UI更新 =====
+      function renderDb(db, deltaMs) {
+        const clamped = Math.max(MIN_DB, Math.min(MAX_DB, db));
+        const rounded = Math.round(clamped);
+        const ratio = dbToRatio(clamped);
+        const levelIdx = getLevelIndex(clamped);
+        const info = LEVEL_INFO[levelIdx];
+        const m = MODES[currentMode];
+
+        // ゲージと数値
+        activeArc.style.strokeDashoffset = (ARC_LENGTH * (1 - ratio)).toFixed(1);
+        dbDisplay.textContent = rounded;
+
+        // 記録更新
+        if (maxDb === null || clamped > maxDb) maxDb = clamped;
+        sumDb += clamped;
+        sampleCount += 1;
+
+        maxValEl.textContent = Math.round(maxDb) + ' dB';
+        avgValEl.textContent = Math.round(sumDb / sampleCount) + ' dB';
+
+        // 目標判定
+        let inGoal = false;
+        if (m.min !== null && m.max !== null) {
+          if (clamped >= m.min && clamped <= m.max) {
+            inGoal = true;
+            keepMs += deltaMs;
+            goalStatus.className = 'goal-status ok';
+            goalStatus.textContent = '✨ ぴったり！バッチリだよ！';
+            meterPanel.classList.add('goal-hit');
+            const now = performance.now();
+            if (now - lastSparkleTime > 260) {
+              spawnSparkle();
+              lastSparkleTime = now;
+            }
+          } else if (clamped < m.min) {
+            goalStatus.className = 'goal-status';
+            goalStatus.textContent = 'もう少し 大きくしてみよう！';
+            meterPanel.classList.remove('goal-hit');
+          } else {
+            goalStatus.className = 'goal-status';
+            goalStatus.textContent = '少し 大きすぎるかも？';
+            meterPanel.classList.remove('goal-hit');
+          }
+        } else {
+          goalStatus.className = 'goal-status';
+          goalStatus.textContent = isDemo ? 'デモそくてい中' : 'そくてい中';
+          meterPanel.classList.remove('goal-hit');
+        }
+
+        keepValEl.textContent = (keepMs / 1000).toFixed(1) + ' びょう';
+
+        // メッセージ
+        msgBubble.textContent = inGoal
+          ? `✨ ちょうどいい${m.name}の声だよ！そのちょうし！`
+          : info.msg;
+        msgBubble.style.background = inGoal ? '#fef9c3' : info.bg;
+        msgBubble.style.borderColor = inGoal ? '#f59e0b' : info.color;
+        msgBubble.style.color = '#1e293b';
+
+        // キャラクター
+        updateCharacter(levelIdx, inGoal);
+
+        // 右側の目安リストをハイライト
+        guideItems.forEach(item => {
+          item.classList.toggle('current', Number(item.dataset.level) === levelIdx);
+        });
+      }
+
+      // ===== マイク取得とリアルタイムループ =====
+      function computeDbFromMic() {
+        if (analyser.getFloatTimeDomainData) {
+          analyser.getFloatTimeDomainData(dataArray);
+          let sumSq = 0;
+          for (let i = 0; i < dataArray.length; i++) {
+            sumSq += dataArray[i] * dataArray[i];
+          }
+          const rms = Math.sqrt(sumSq / dataArray.length);
+          // 一般的なPC/タブレットマイクで教室の環境音が35〜40dB程度になるようスケーリング
+          return 20 * Math.log10(Math.max(rms, 1e-5)) + 96 + calibration;
+        } else {
+          const byteData = new Uint8Array(analyser.fftSize);
+          analyser.getByteTimeDomainData(byteData);
+          let sumSq = 0;
+          for (let i = 0; i < byteData.length; i++) {
+            const v = (byteData[i] - 128) / 128;
+            sumSq += v * v;
+          }
+          const rms = Math.sqrt(sumSq / byteData.length);
+          return 20 * Math.log10(Math.max(rms, 1e-5)) + 96 + calibration;
+        }
+      }
+
+      function tick(now) {
+        if (!isRunning) return;
+        const deltaMs = lastFrameTime ? Math.min(100, now - lastFrameTime) : 16;
+        lastFrameTime = now;
+
+        let rawDb;
+        if (isDemo) {
+          demoPhase += deltaMs * 0.0018;
+          rawDb = 63 + Math.sin(demoPhase) * 18 + Math.sin(demoPhase * 2.7) * 6 + calibration;
+        } else {
+          rawDb = computeDbFromMic();
+        }
+
+        // なめらかに追従させる（指数移動平均）
+        smoothedDb = smoothedDb * 0.78 + rawDb * 0.22;
+        renderDb(smoothedDb, deltaMs);
+
+        rafId = requestAnimationFrame(tick);
+      }
+
+      async function startMeasuring(useDemo = false) {
+        isDemo = useDemo;
+        if (!useDemo) {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            micModal.classList.add('show');
+            return;
+          }
+          try {
+            if (!mediaStream) {
+              try {
+                // オートゲインを切ることで声の大小を正確に拾う
+                mediaStream = await navigator.mediaDevices.getUserMedia({
+                  audio: {
+                    echoCancellation: false,
+                    noiseSuppression: false,
+                    autoGainControl: false
+                  }
+                });
+              } catch {
+                mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+              }
+            }
+            if (!audioCtx) {
+              const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+              audioCtx = new AudioContextClass();
+              const source = audioCtx.createMediaStreamSource(mediaStream);
+              analyser = audioCtx.createAnalyser();
+              analyser.fftSize = 1024;
+              source.connect(analyser);
+              dataArray = new Float32Array(analyser.fftSize);
+            }
+            if (audioCtx.state === 'suspended') {
+              await audioCtx.resume();
+            }
+          } catch (err) {
+            micModal.classList.add('show');
+            return;
+          }
+        }
+
+        isRunning = true;
+        lastFrameTime = performance.now();
+        toggleBtn.classList.add('running');
+        toggleIcon.textContent = '⏸';
+        toggleText.textContent = 'いちじていし';
+        showToast(useDemo ? '✨ デモモードでうごかしているよ！' : '🎤 そくていスタート！');
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function pauseMeasuring() {
+        isRunning = false;
+        if (rafId) cancelAnimationFrame(rafId);
+        toggleBtn.classList.remove('running');
+        toggleIcon.textContent = '▶';
+        toggleText.textContent = 'つづける';
+        meterPanel.classList.remove('goal-hit');
+        goalStatus.className = 'goal-status';
+        goalStatus.textContent = 'いちじていし中';
+        msgBubble.textContent = 'いちじていし中だよ。さいだい・へいきんをかくにんしよう！';
+      }
+
+      function resetStats() {
+        maxDb = null;
+        sumDb = 0;
+        sampleCount = 0;
+        keepMs = 0;
+        maxValEl.textContent = '-- dB';
+        avgValEl.textContent = '-- dB';
+        keepValEl.textContent = '0.0 びょう';
+
+        if (!isRunning) {
+          dbDisplay.textContent = '--';
+          activeArc.style.strokeDashoffset = ARC_LENGTH;
+          toggleText.textContent = 'スタート';
+          goalStatus.className = 'goal-status';
+          goalStatus.textContent = 'スタートをおしてね';
+          msgBubble.textContent = '「スタート」をおして 声を出してみよう！';
+          msgBubble.style.background = '#eff6ff';
+          msgBubble.style.borderColor = '#bfdbfe';
+          guideItems.forEach(item => item.classList.remove('current'));
+          updateCharacter(2, false);
+        }
+        showToast('🔄 きろくをリセットしたよ！');
+      }
+
+      // ===== スクリーンショット保存（html2canvas + 内蔵Canvasフォールバック） =====
+      function getTimestamp() {
+        const d = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+      }
+
+      function triggerDownload(dataUrl) {
+        const a = document.createElement('a');
+        a.href = dataUrl;
+        a.download = `koe-monosashi-${getTimestamp()}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+
+      function fallbackCanvasCapture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1280;
+        canvas.height = 720;
+        const ctx = canvas.getContext('2d');
+
+        // 背景
+        ctx.fillStyle = '#f0f9ff';
+        ctx.fillRect(0, 0, 1280, 720);
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 14;
+        ctx.strokeRect(24, 24, 1232, 672);
+
+        // タイトル
+        ctx.fillStyle = '#1e40af';
+        ctx.font = 'bold 48px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🎤 きょうしつの 声のものさし きろくカード', 640, 115);
+
+        // モード・日時
+        ctx.fillStyle = '#475569';
+        ctx.font = 'bold 30px sans-serif';
+        ctx.fillText(`モード：${MODES[currentMode].name} / ${new Date().toLocaleString('ja-JP')}`, 640, 180);
+
+        // 記録ボックス
+        const boxes = [
+          { title: 'さいだい (MAX)', val: maxValEl.textContent, color: '#dc2626', x: 110 },
+          { title: 'へいきん (AVG)', val: avgValEl.textContent, color: '#2563eb', x: 470 },
+          { title: 'もくひょうキープ', val: keepValEl.textContent, color: '#d97706', x: 830 }
+        ];
+        boxes.forEach(b => {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(b.x, 240, 340, 220);
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(b.x, 240, 340, 220);
+
+          ctx.fillStyle = '#64748b';
+          ctx.font = 'bold 28px sans-serif';
+          ctx.fillText(b.title, b.x + 170, 305);
+
+          ctx.fillStyle = b.color;
+          ctx.font = 'bold 56px sans-serif';
+          ctx.fillText(b.val, b.x + 170, 395);
+        });
+
+        // メッセージ
+        ctx.fillStyle = '#1e293b';
+        ctx.font = 'bold 34px sans-serif';
+        ctx.fillText(msgBubble.textContent, 640, 585);
+
+        triggerDownload(canvas.toDataURL('image/png'));
+      }
+
+      async function saveScreenshot() {
+        showToast('📸 がめんをほぞんしています…');
+        try {
+          if (typeof html2canvas !== 'undefined') {
+            const canvas = await html2canvas(appEl, {
+              scale: 2,
+              backgroundColor: null,
+              useCORS: true
+            });
+            triggerDownload(canvas.toDataURL('image/png'));
+          } else {
+            fallbackCanvasCapture();
+          }
+          showToast('✅ がめんをほぞんしたよ！');
+        } catch (e) {
+          fallbackCanvasCapture();
+          showToast('✅ きろくカードをほぞんしたよ！');
+        }
+      }
+
+      // ===== イベント登録 =====
+      modeBtns.forEach(btn => {
+        btn.addEventListener('click', () => applyMode(btn.dataset.mode));
+      });
+
+      toggleBtn.addEventListener('click', () => {
+        if (isRunning) {
+          pauseMeasuring();
+        } else {
+          startMeasuring(isDemo);
+        }
+      });
+
+      resetBtn.addEventListener('click', resetStats);
+
+      calibSlider.addEventListener('input', () => {
+        calibration = Number(calibSlider.value);
+        calibVal.textContent = (calibration > 0 ? `+${calibration}` : calibration === 0 ? '±0' : calibration) + ' dB';
+      });
+
+      shotBtn.addEventListener('click', saveScreenshot);
+
+      demoStartBtn.addEventListener('click', () => {
+        micModal.classList.remove('show');
+        startMeasuring(true);
+      });
+
+      closeModalBtn.addEventListener('click', () => {
+        micModal.classList.remove('show');
+      });
+
+      // 初期表示
+      applyMode('speech');
+      updateCharacter(2, false);
+    })();
+  </script>
+</body>
+</html>
